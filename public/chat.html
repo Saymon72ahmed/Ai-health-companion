@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>AI Chat</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <!-- jsPDF for Export to PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <style>
+    :root { --border:#e9e9ef; --bg:#fafafa; --ink:#111; --ink2:#555; --brand:#0b57d0; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans"; color:var(--ink); background:#fff; }
+    .shell { max-width: 960px; margin: 32px auto; padding: 0 16px; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+    .title { font-size:22px; font-weight:700; }
+    .actions { display:flex; gap:8px; }
+    .btn { padding:8px 12px; border:1px solid var(--border); border-radius:10px; background:#fff; cursor:pointer; font-weight:600; }
+    .btn.primary { background:var(--brand); color:#fff; border-color:var(--brand); }
+    .btn:disabled { opacity:.6; cursor:not-allowed; }
+    .log { border:1px solid var(--border); border-radius:12px; min-height:360px; max-height:520px; overflow:auto; padding:14px; background:#fff; }
+    .bubble { padding:10px 12px; border-radius:12px; margin:6px 0; max-width:86%; line-height:1.35; }
+    .me   { background:#eef3ff; border:1px solid #d7e3ff; }
+    .ai   { background:#f7f7f9; border:1px solid var(--border); }
+    .row  { display:flex; gap:8px; }
+    .composer { margin-top:12px; display:flex; gap:8px; }
+    .input { flex:1; border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:15px; }
+    .templates { margin:12px 0 6px; display:flex; gap:8px; flex-wrap:wrap; }
+    .chip { border:1px solid var(--border); background:var(--bg); padding:8px 10px; border-radius:999px; cursor:pointer; font-weight:600; }
+    .meta { color:var(--ink2); font-size:12px; margin-left:2px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="title">AI Chat</div>
+      <div class="actions">
+        <button id="copyLast" class="btn">Copy last answer</button>
+        <button id="exportPdf" class="btn">Export chat → PDF</button>
+      </div>
+    </div>
+
+    <!-- Quick templates -->
+    <div class="templates" id="templates">
+      <button class="chip" data-tpl="Create a 3-day low-sodium meal plan">3-day low-sodium meal plan</button>
+      <button class="chip" data-tpl="Suggest a 20-minute low-impact workout">20-min low-impact workout</button>
+      <button class="chip" data-tpl="Explain my BMI and next steps">Explain my BMI</button>
+    </div>
+
+    <!-- Conversation -->
+    <div id="log" class="log"></div>
+
+    <!-- Composer -->
+    <div class="composer">
+      <input id="txt" class="input" placeholder="Type your message… (Enter to send, Shift+Enter for newline)" />
+      <button id="send" class="btn primary">Send</button>
+    </div>
+    <div class="meta">Tip: use the quick templates above to send structured prompts.</div>
+  </div>
+
+  <script type="module">
+    import { api } from "./lib/fetcher.js";
+
+    const logEl = document.getElementById("log");
+    const txt = document.getElementById("txt");
+    const send = document.getElementById("send");
+    const templates = document.getElementById("templates");
+    const btnExport = document.getElementById("exportPdf");
+    const btnCopy = document.getElementById("copyLast");
+
+    let busy = false;
+    let lastAI = "";
+    const messages = [];
+
+    function scrollToBottom(){ logEl.scrollTop = logEl.scrollHeight; }
+
+    function addBubble(role, text){
+      messages.push({ role, content: text });
+      const div = document.createElement("div");
+      div.className = `bubble ${role === "user" ? "me" : "ai"}`;
+      div.textContent = (role === "user" ? "You: " : "AI: ") + text;
+      const row = document.createElement("div");
+      row.className = "row";
+      row.appendChild(div);
+      logEl.appendChild(row);
+      scrollToBottom();
+    }
+
+    async function sendMessage(content){
+      if(!content.trim() || busy) return;
+      busy = true; send.disabled = true;
+      addBubble("user", content);
+      txt.value = "";
+
+      try {
+        const r = await api("/api/ai/chat", { method: "POST", body: { message: content } });
+        const reply = r.text || r.reply || "(no reply)";
+        lastAI = reply;
+
+        // Detect fallback "service unavailable"
+        if (reply.includes("⚠️ AI service is temporarily unavailable")) {
+          alert("⚠️ The AI service is overloaded right now. Please try again in a few moments.");
+        }
+
+        addBubble("assistant", reply);
+      } catch (e) {
+        addBubble("assistant", "⚠️ Error: " + (e.message || e));
+      } finally {
+        busy = false; send.disabled = false;
+      }
+    }
+
+    send.onclick = () => sendMessage(txt.value);
+    txt.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage(txt.value);
+      }
+    });
+
+    templates.addEventListener("click", e => {
+      const btn = e.target.closest("[data-tpl]");
+      if(!btn) return;
+      txt.value = btn.getAttribute("data-tpl");
+      send.click();
+    });
+
+    btnCopy.onclick = async () => {
+      if(!lastAI){ alert("No AI answer yet."); return; }
+      await navigator.clipboard.writeText(lastAI);
+      btnCopy.textContent = "Copied!";
+      setTimeout(()=> btnCopy.textContent = "Copy last answer", 1200);
+    };
+
+    btnExport.onclick = () => {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit:"pt", format:"a4" });
+      let y = 56;
+      doc.setFont("helvetica","bold").setFontSize(16);
+      doc.text("AI Chat Transcript", 48, y); y += 24;
+      doc.setFont("helvetica","normal").setFontSize(11);
+      doc.text(new Date().toLocaleString(), 48, y); y += 16;
+
+      for(const m of messages){
+        const prefix = m.role === "user" ? "You:" : "AI:";
+        const lines = doc.splitTextToSize(`${prefix} ${m.content}`, 500);
+        lines.forEach(line => { doc.text(line, 48, y); y += 14; });
+        y += 6;
+      }
+      doc.save("chat-transcript.pdf");
+    };
+  </script>
+</body>
+</html>

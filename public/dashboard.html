@@ -1,0 +1,665 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Dashboard • AI Health Companion</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  </head>
+  <body style="font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial; background:#fafafa; margin:0">
+
+    <!-- top bar -->
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 18px; background:#ffffff; border-bottom:1px solid #eee;">
+      <div style="display:flex; align-items:center; gap:12px">
+        <div style="width:10px;height:10px;background:#16a34a;border-radius:50%"></div>
+        <h1 style="margin:0; font-size:20px;">Dashboard</h1>
+      </div>
+      <div>
+        <a href="/chat.html" style="margin-right:14px; color:#0d6efd; text-decoration:none; font-weight:600">Chat</a>
+        <a href="/symptom.html" style="margin-right:14px; color:#0d6efd; text-decoration:none; font-weight:600">Symptom Check</a>
+        <a href="/plans.html" style="margin-right:14px; color:#0d6efd; text-decoration:none; font-weight:600">Plans</a>
+        <!-- NEW: Meds link + badge -->
+        <a href="/meds.html" style="margin-right:18px; color:#0ea5e9; text-decoration:none; font-weight:600">
+          Meds
+          <span id="medsBadge" style="display:none; margin-left:6px; font-size:12px; padding:3px 8px; border-radius:999px; background:#fff7ed; color:#9a3412;">0</span>
+        </a>
+        <button onclick="logout()" style="padding:8px 12px; border:1px solid #ddd; background:#fff; border-radius:8px; cursor:pointer;">Logout</button>
+      </div>
+    </div>
+
+    <!-- content container -->
+    <div style="max-width:1100px; margin:18px auto; padding:0 14px">
+
+      <!-- welcome & quick actions -->
+      <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px">
+        <div style="flex:1; min-width:260px; background:#fff; border:1px solid #eee; border-radius:12px; padding:16px;">
+          <div style="font-size:14px; color:#666; margin-bottom:6px;">Welcome back</div>
+          <div id="hello" style="font-size:18px; font-weight:700;">Loading…</div>
+        </div>
+
+        <div style="display:flex; gap:14px; flex:2; min-width:420px">
+          <button onclick="location.href='/symptom.html'" 
+                  style="flex:1; padding:14px; background:#111827; color:#fff; border:0; border-radius:12px; cursor:pointer; font-weight:600">
+            Quick Symptom Check
+          </button>
+          <button onclick="location.href='/plans.html'"
+                  style="flex:1; padding:14px; background:#0d6efd; color:#fff; border:0; border-radius:12px; cursor:pointer; font-weight:600">
+            Generate Plan
+          </button>
+        </div>
+      </div>
+
+      <!-- stat cards -->
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:14px">
+        <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:14px;">
+          <div style="font-size:12px; color:#666; margin-bottom:4px;">Today’s Calories</div>
+          <div id="calStat" style="font-size:22px; font-weight:800;">—</div>
+        </div>
+        <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:14px;">
+          <div style="font-size:12px; color:#666; margin-bottom:4px;">Current Weight</div>
+          <div id="wtStat" style="font-size:22px; font-weight:800;">—</div>
+        </div>
+        <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:14px;">
+          <div style="font-size:12px; color:#666; margin-bottom:4px;">Sleep (last night)</div>
+          <div id="slStat" style="font-size:22px; font-weight:800;">—</div>
+        </div>
+      </div>
+
+      <!-- Row 1: BMI + Blood Pressure -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px">
+
+        <!-- BMI -->
+        <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:14px;">
+          <div style="font-weight:700; margin:0 0 8px 0;">BMI (Body Mass Index)</div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:8px">
+            <div style="flex:1; min-width:140px">
+              <div style="font-size:12px; color:#666; margin-bottom:4px">Height (cm)</div>
+              <input id="heightCm" type="number" placeholder="e.g. 173"
+                     style="width:100%; padding:8px 10px; border:1px solid #ddd; border-radius:8px; outline:none">
+            </div>
+            <div style="flex:1; min-width:140px">
+              <div style="font-size:12px; color:#666; margin-bottom:4px">Weight (kg)</div>
+              <input id="weightKg" type="number" step="0.1" placeholder="e.g. 72.5"
+                     style="width:100%; padding:8px 10px; border:1px solid #ddd; border-radius:8px; outline:none">
+            </div>
+            <div style="display:flex; align-items:flex-end">
+              <button onclick="calcBMI()"
+                      style="padding:10px 14px; border:0; background:#0d6efd; color:#fff; border-radius:10px; cursor:pointer; font-weight:600">
+                Calculate
+              </button>
+            </div>
+          </div>
+          <div style="height:10px; background:linear-gradient(90deg,#60a5fa 0%, #60a5fa 25%, #34d399 25%, #34d399 50%, #f59e0b 50%, #f59e0b 75%, #ef4444 75%, #ef4444 100%); border-radius:6px; position:relative; margin:8px 0 6px 0">
+            <div id="bmiMarker" style="position:absolute; top:-5px; width:0; height:20px; border-left:3px solid #111827; left:0"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:12px; color:#666; margin-bottom:8px">
+            <span>Under</span><span>Healthy</span><span>Over</span><span>Obesity</span>
+          </div>
+          <div id="bmiOut" style="font-size:14px; color:#111; margin-top:6px">Enter height & weight to see your BMI.</div>
+        </div>
+
+        <!-- Blood Pressure -->
+        <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:14px;">
+          <div style="font-weight:700; margin:0 0 8px 0;">Blood Pressure</div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:8px">
+            <div style="flex:1; min-width:140px">
+              <div style="font-size:12px; color:#666; margin-bottom:4px">Systolic (mmHg)</div>
+              <input id="sys" type="number" placeholder="e.g. 120"
+                     style="width:100%; padding:8px 10px; border:1px solid #ddd; border-radius:8px; outline:none">
+            </div>
+            <div style="flex:1; min-width:140px">
+              <div style="font-size:12px; color:#666; margin-bottom:4px">Diastolic (mmHg)</div>
+              <input id="dia" type="number" placeholder="e.g. 78"
+                     style="width:100%; padding:8px 10px; border:1px solid #ddd; border-radius:8px; outline:none">
+            </div>
+            <div style="display:flex; align-items:flex-end">
+              <button onclick="checkBP()"
+                      style="padding:10px 14px; border:0; background:#111827; color:#fff; border-radius:10px; cursor:pointer; font-weight:600">
+                Check
+              </button>
+            </div>
+          </div>
+          <div id="bpOut" style="font-size:14px; color:#111; margin-top:6px">Enter values to see your category.</div>
+          <div style="margin-top:8px">
+            <button onclick="saveBP()" 
+                    style="padding:8px 12px; border:1px solid #ddd; background:#fff; border-radius:8px; cursor:pointer">
+              Save BP to logs
+            </button>
+            <span id="bpSaveMsg" style="font-size:12px; color:#666; margin-left:8px"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: Blood Sugar + BMR -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px">
+        <!-- Blood Sugar -->
+        <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:14px;">
+          <div style="font-weight:700; margin:0 0 8px 0;">Blood Sugar (mg/dL)</div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:8px">
+            <div style="flex:1; min-width:160px">
+              <div style="font-size:12px; color:#666; margin-bottom:4px">Glucose value (mg/dL)</div>
+              <input id="glucoseVal" type="number" placeholder="e.g. 108"
+                     style="width:100%; padding:8px 10px; border:1px solid #ddd; border-radius:8px; outline:none">
+            </div>
+            <div style="flex:1; min-width:180px">
+              <div style="font-size:12px; color:#666; margin-bottom:4px">Context</div>
+              <select id="glucoseCtx" 
+                      style="width:100%; padding:8px 10px; border:1px solid #ddd; border-radius:8px; background:#fff; outline:none">
+                <option value="random">Random / Post-meal</option>
+                <option value="fasting">Fasting</option>
+              </select>
+            </div>
+            <div style="display:flex; align-items:flex-end">
+              <button onclick="checkSugar()"
+                      style="padding:10px 14px; border:0; background:#0d6efd; color:#fff; border-radius:10px; cursor:pointer; font-weight:600">
+                Analyze
+              </button>
+            </div>
+          </div>
+          <div style="height:14px; border-radius:8px; position:relative; margin:10px 0 6px 0;
+                      background:linear-gradient(90deg,
+                        #60a5fa 0%, #60a5fa 16%,
+                        #34d399 16%, #34d399 40%,
+                        #facc15 40%, #facc15 56%,
+                        #f59e0b 56%, #f59e0b 84%,
+                        #ef4444 84%, #ef4444 100%
+                      );">
+            <div id="gluMarker" style="position:absolute; top:-6px; width:0; height:26px; border-left:3px solid #111827; left:0"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:12px; color:#666; margin-bottom:6px">
+            <span>&lt;70</span><span>70–99</span><span>100–125</span><span>126–199</span><span>≥200</span>
+          </div>
+          <div id="gluOut" style="font-size:14px; color:#111; margin-top:6px">Enter a value to see your category.</div>
+          <div style="margin-top:8px">
+            <button onclick="saveSugar()" 
+                    style="padding:8px 12px; border:1px solid #ddd; background:#fff; border-radius:8px; cursor:pointer">
+              Save glucose to logs
+            </button>
+            <span id="gluSaveMsg" style="font-size:12px; color:#666; margin-left:8px"></span>
+          </div>
+        </div>
+
+        <!-- BMR -->
+        <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:14px;">
+          <div style="font-weight:700; margin:0 0 8px 0;">BMR (Basal Metabolic Rate)</div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:8px">
+            <div style="min-width:140px">
+              <div style="font-size:12px; color:#666; margin-bottom:4px">Gender</div>
+              <select id="bmrGender" style="width:160px; padding:8px 10px; border:1px solid #ddd; border-radius:8px; background:#fff; outline:none">
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </div>
+            <div style="min-width:120px">
+              <div style="font-size:12px; color:#666; margin-bottom:4px">Age (years)</div>
+              <input id="bmrAge" type="number" placeholder="e.g. 25" 
+                     style="width:120px; padding:8px 10px; border:1px solid #ddd; border-radius:8px; outline:none">
+            </div>
+            <div style="min-width:120px">
+              <div style="font-size:12px; color:#666; margin-bottom:4px">Height (cm)</div>
+              <input id="bmrHeight" type="number" placeholder="e.g. 173"
+                     style="width:120px; padding:8px 10px; border:1px solid #ddd; border-radius:8px; outline:none">
+            </div>
+            <div style="min-width:120px">
+              <div style="font-size:12px; color:#666; margin-bottom:4px">Weight (kg)</div>
+              <input id="bmrWeight" type="number" step="0.1" placeholder="e.g. 72.5"
+                     style="width:120px; padding:8px 10px; border:1px solid #ddd; border-radius:8px; outline:none">
+            </div>
+            <div style="min-width:180px">
+              <div style="font-size:12px; color:#666; margin-bottom:4px">Activity (for TDEE)</div>
+              <select id="bmrActivity" style="width:180px; padding:8px 10px; border:1px solid #ddd; border-radius:8px; background:#fff; outline:none">
+                <option value="1.2">Sedentary (×1.2)</option>
+                <option value="1.375">Light (×1.375)</option>
+                <option value="1.55">Moderate (×1.55)</option>
+                <option value="1.725">Very active (×1.725)</option>
+                <option value="1.9">Athlete (×1.9)</option>
+              </select>
+            </div>
+            <div style="display:flex; align-items:flex-end">
+              <button onclick="calcBMR()"
+                      style="padding:10px 14px; border:0; background:#0d6efd; color:#fff; border-radius:10px; cursor:pointer; font-weight:600">
+                Calculate
+              </button>
+            </div>
+          </div>
+          <div id="bmrOut" style="font-size:14px; color:#111; margin-top:6px">Enter your details to see BMR (Mifflin–St Jeor) and TDEE.</div>
+        </div>
+      </div>
+
+      <!-- Row 3: Air Quality -->
+      <div style="display:grid; grid-template-columns:1fr; gap:14px; margin-bottom:14px">
+        <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:14px;">
+          <div style="font-weight:700; margin:0 0 8px 0;">Air Quality (AQI → Advice)</div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:8px">
+            <div style="min-width:160px">
+              <div style="font-size:12px; color:#666; margin-bottom:4px">AQI (0–500)</div>
+              <input id="aqiVal" type="number" placeholder="e.g. 85"
+                     style="width:160px; padding:8px 10px; border:1px solid #ddd; border-radius:8px; outline:none">
+            </div>
+            <div style="display:flex; align-items:flex-end">
+              <button onclick="checkAQI()"
+                      style="padding:10px 14px; border:0; background:#111827; color:#fff; border-radius:10px; cursor:pointer; font-weight:600">
+                Check AQI
+              </button>
+            </div>
+          </div>
+
+          <div style="height:14px; border-radius:8px; position:relative; margin:10px 0 6px 0;
+                      background:linear-gradient(90deg,
+                        #1e90ff 0%, #1e90ff 5%,
+                        #22c55e 5%, #22c55e 15%,
+                        #facc15 15%, #facc15 35%,
+                        #fb923c 35%, #fb923c 50%,
+                        #ef4444 50%, #ef4444 70%,
+                        #a855f7 70%, #a855f7 90%,
+                        #92400e 90%, #92400e 100%
+                      );">
+            <div id="aqiMarker" style="position:absolute; top:-6px; width:0; height:26px; border-left:3px solid #111827; left:0"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:12px; color:#666; margin-bottom:6px">
+            <span>WHO</span><span>Good</span><span>Moderate</span><span>Comp.</span><span>Unhealthy</span><span>Very Unh.</span><span>Hazard.</span>
+          </div>
+
+          <div id="aqiOut" style="font-size:14px; color:#111; margin-top:6px">Enter an AQI value to see the category and advice.</div>
+        </div>
+      </div>
+
+      <!-- Row 4: Diet Pyramid — Today's Progress -->
+      <div style="display:grid; grid-template-columns:1fr; gap:14px; margin-bottom:14px">
+        <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:14px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div style="font-weight:700;">Diet Pyramid — Today’s Progress</div>
+            <div id="pyrMeta" style="font-size:12px; color:#666;">Targets scaled to 2000 kcal/day</div>
+          </div>
+          <div id="pyrBars" style="margin-top:10px"></div>
+          <div id="pyrNote" style="color:#777; font-size:12px; margin-top:8px">
+            Tip: When logging meals, include <code>pyramid_servings</code> per group to fill this chart.
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 5: Medication Reminders widget -->
+      <div style="display:grid; grid-template-columns:1fr; gap:14px; margin-bottom:14px">
+        <div class="card" id="cardMeds" style="background:#fff; border:1px solid #eee; border-radius:12px; padding:14px">
+          <div style="display:flex; align-items:center; justify-content:space-between">
+            <h3 style="margin:0; font-size:16px;">Medication Reminders</h3>
+            <a href="/meds.html" style="text-decoration:none; color:#0ea5e9; font-weight:600">Open</a>
+          </div>
+          <div id="medsSummary" style="margin-top:8px; font-size:14px; color:#334155">
+            Checking upcoming doses…
+          </div>
+          <div id="medsList" style="margin-top:10px"></div>
+          <div style="margin-top:10px; font-size:12px; color:#64748b">
+            Tips: enable notifications on the <a href="/meds.html" style="color:#0ea5e9; text-decoration:none;">Meds</a> page to get desktop alerts.
+          </div>
+        </div>
+      </div>
+
+      <!-- charts row -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px">
+        <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:12px;">
+          <div style="font-weight:700; margin:4px 6px 10px 6px;">Weekly Calories</div>
+          <canvas id="calChart" width="520" height="260" style="display:block; width:100%; height:260px"></canvas>
+        </div>
+        <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:12px;">
+          <div style="font-weight:700; margin:4px 6px 10px 6px;">Weight Trend</div>
+          <canvas id="wtChart" width="520" height="260" style="display:block; width:100%; height:260px"></canvas>
+        </div>
+      </div>
+
+      <!-- bottom actions -->
+      <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:14px">
+        <button onclick="location.href='/chat.html'" 
+                style="padding:10px 14px; background:#fff; border:1px solid #ddd; border-radius:10px; cursor:pointer;">Open Chat</button>
+        <button onclick="location.href='/plans.html'" 
+                style="padding:10px 14px; background:#111827; color:#fff; border:0; border-radius:10px; cursor:pointer;">Open Planner</button>
+      </div>
+
+      <div id="note" style="margin-top:12px; color:#888; font-size:12px; text-align:center"></div>
+    </div>
+
+    <script type="module">
+      const token = localStorage.getItem("token");
+      if(!token){ location.href="/"; }
+      function logout(){ localStorage.removeItem("token"); location.href="/"; }
+      window.logout = logout;
+
+      // greeting
+      (function(){
+        const h = new Date().getHours();
+        const t = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+        document.getElementById("hello").textContent = t + " 👋";
+      })();
+
+      // helpers
+      const H = 24*60*60*1000;
+      const fmtDay = (d)=> new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString().slice(0,10);
+      const label7 = Array.from({length:7}, (_,i)=>{ const d=new Date(Date.now()-(6-i)*H); return d.toLocaleDateString(undefined,{weekday:"short"}); });
+      const dayKeys = Array.from({length:7}, (_,i)=> fmtDay(new Date(Date.now()-(6-i)*H)));
+
+      async function api(path, { method="GET", body } = {}){
+        const res = await fetch(path, {
+          method,
+          headers: { "Content-Type":"application/json", "Authorization":"Bearer "+token },
+          body: body ? JSON.stringify(body) : undefined
+        });
+        if(!res.ok){
+          let msg = "Request failed";
+          try { msg = (await res.json()).error || msg; } catch {}
+          throw new Error(msg);
+        }
+        return res.json();
+      }
+
+      const note = document.getElementById("note");
+      let latestWeight = null;
+
+      // Pyramid meta
+      const groups = [
+        { key:"grains",  label:"Grains / Starches", color:"#60a5fa" },
+        { key:"veg",     label:"Vegetables",         color:"#34d399" },
+        { key:"fruit",   label:"Fruits",             color:"#facc15" },
+        { key:"dairy",   label:"Dairy",              color:"#a3a3a3" },
+        { key:"protein", label:"Protein",            color:"#f59e0b" },
+        { key:"fats",    label:"Fats / Sweets",      color:"#ef4444" }
+      ];
+      const baseRanges = { grains:[6,11], veg:[3,5], fruit:[2,4], dairy:[2,3], protein:[2,3], fats:[0,2] };
+
+      function scaledTargets(kcal){
+        const factor = Math.max(0.7, Math.min(1.4, kcal/2000));
+        const t = {};
+        for (const k in baseRanges){
+          const [lo,hi] = baseRanges[k]; const mid = (lo+hi)/2;
+          t[k] = Math.max(1, Math.round(mid*factor));
+        }
+        return t;
+      }
+
+      function renderPyramidBars(targets, totals){
+        const wrap = document.getElementById("pyrBars");
+        wrap.innerHTML = "";
+        for (const g of groups){
+          const max = targets[g.key] || 1;
+          const have = Math.max(0, Number(totals[g.key]||0));
+          const pct = Math.min(100, Math.round((have/max)*100));
+          const row = document.createElement("div");
+          row.style.margin = "8px 0";
+          row.innerHTML = `
+            <div style="display:flex; justify-content:space-between; font-size:12px; color:#444; margin-bottom:4px">
+              <span>${g.label}</span>
+              <span>${have}/${max} servings</span>
+            </div>
+            <div style="height:12px; background:#f1f5f9; border-radius:999px; overflow:hidden; border:1px solid #e5e7eb">
+              <div style="width:${pct}%; height:100%; background:${g.color}"></div>
+            </div>`;
+          wrap.appendChild(row);
+        }
+      }
+
+      try {
+        const [meals, vitals, sleep, me] = await Promise.all([
+          api("/api/health/meals"),
+          api("/api/health/vitals"),
+          api("/api/health/sleep"),
+          api("/api/users/me")
+        ]);
+
+        const calMap = Object.fromEntries(dayKeys.map(k=>[k,0]));
+        const wtMap  = {};
+        const slMap  = Object.fromEntries(dayKeys.map(k=>[k,0]));
+
+        // Diet pyramid totals for today
+        const todayKey = fmtDay(new Date());
+        const pyrTotals = { grains:0, veg:0, fruit:0, dairy:0, protein:0, fats:0 };
+        let foundPyramidToday = false;
+
+        for (const row of meals){
+          const day = fmtDay(new Date(row.created_at));
+          let p = row.payload; if (typeof p === "string") { try { p = JSON.parse(p); } catch{} }
+          const kcal = Number(p?.kcal ?? p?.calories ?? 0);
+          if (day in calMap) calMap[day] += isFinite(kcal) ? kcal : 0;
+
+          if (day === todayKey && p?.pyramid_servings){
+            foundPyramidToday = true;
+            for (const k of Object.keys(pyrTotals)){
+              const add = Number(p.pyramid_servings[k] || 0);
+              if (isFinite(add)) pyrTotals[k] += add;
+            }
+          }
+        }
+
+        for (const row of vitals){
+          const day = fmtDay(new Date(row.created_at));
+          let p = row.payload; if (typeof p === "string") { try { p = JSON.parse(p); } catch{} }
+          const w = p?.weight_kg ?? (p?.type==="weight" ? Number(p?.value) : undefined);
+          if (w) { wtMap[day] = Number(w); if (latestWeight===null) latestWeight = Number(w); }
+        }
+
+        for (const row of sleep){
+          const day = fmtDay(new Date(row.created_at));
+          let p = row.payload; if (typeof p === "string") { try { p = JSON.parse(p); } catch{} }
+          const mins = p?.duration_minutes ?? (p?.hours ? p.hours*60 : 0);
+          if (day in slMap) slMap[day] += Number(mins || 0);
+        }
+
+        const calSeries = dayKeys.map(k => calMap[k] || 0);
+        const wtSeries  = dayKeys.map(k => wtMap[k] ?? null);
+        const slSeriesH = dayKeys.map(k => Math.round((slMap[k]||0)/6)/10);
+
+        document.getElementById("calStat").textContent = (calSeries[6]||0).toLocaleString() + " kcal";
+        const lastWt = [...wtSeries].reverse().find(v => v!=null);
+        document.getElementById("wtStat").textContent  = lastWt ? lastWt.toFixed(1)+" kg" : "—";
+        document.getElementById("slStat").textContent  = slSeriesH[6] ? slSeriesH[6].toFixed(1)+" h" : "—";
+
+        // Prefill BMI/BMR fields
+        const hcm = me?.profile?.height_cm;
+        if (hcm) { heightCm.value = hcm; bmrHeight.value = hcm; }
+        if (latestWeight){ weightKg.value = latestWeight.toFixed(1); bmrWeight.value = latestWeight.toFixed(1); }
+
+        // Charts
+        new Chart(document.getElementById("calChart").getContext("2d"), {
+          type: "line",
+          data: { labels: label7, datasets: [{ label:"Calories", data: calSeries, tension:0.3, pointRadius:3, borderWidth:2 }] },
+          options: { plugins:{ legend:{ display:true } }, scales:{ y:{ beginAtZero:false } }, responsive:false }
+        });
+        new Chart(document.getElementById("wtChart").getContext("2d"), {
+          type: "line",
+          data: { labels: label7, datasets: [{ label:"Weight (kg)", data: wtSeries, spanGaps:true, tension:0.3, pointRadius:3, borderWidth:2 }] },
+          options: { plugins:{ legend:{ display:true } }, scales:{ y:{ beginAtZero:false } }, responsive:false }
+        });
+
+        // Pyramid progress
+        const tdee = Number(localStorage.getItem("tdee") || 2000);
+        document.getElementById("pyrMeta").textContent = `Targets scaled to ${Math.round(tdee)} kcal/day`;
+        renderPyramidBars(scaledTargets(tdee), pyrTotals);
+        document.getElementById("pyrNote").textContent =
+          foundPyramidToday
+            ? "Each bar shows today's servings vs target."
+            : "No meals with pyramid_servings logged today yet.";
+
+        if (meals.length+vitals.length+sleep.length === 0) {
+          note.textContent = "No logs yet. Add meals via POST /api/health/meals, vitals via /api/health/vitals, sleep via /api/health/sleep.";
+        }
+      } catch (e) {
+        note.textContent = "Error loading data: " + (e.message || e);
+      }
+
+      // ====== BMI ======
+      function bmiCategory(bmi){
+        if (bmi < 18.5) return { tag:"Underweight", color:"#60a5fa" };
+        if (bmi < 25)   return { tag:"Healthy",     color:"#34d399" };
+        if (bmi < 30)   return { tag:"Overweight",  color:"#f59e0b" };
+        return { tag:"Obesity", color:"#ef4444" };
+      }
+      window.calcBMI = function(){
+        const h = Number(heightCm.value);
+        const w = Number(weightKg.value);
+        if(!h || !w){ bmiOut.textContent = "Please enter height and weight."; return; }
+        const bmi = w / Math.pow(h/100, 2);
+        const cat = bmiCategory(bmi);
+        bmiOut.innerHTML = `<b>BMI:</b> ${bmi.toFixed(1)} — <span style="color:${cat.color}; font-weight:700">${cat.tag}</span>`;
+        const min=15, max=40, clamped = Math.max(min, Math.min(max, bmi));
+        bmiMarker.style.left = (((clamped - min) / (max - min)) * 100) + "%";
+      };
+
+      // ====== Blood Pressure ======
+      function bpCategory(sys, dia){
+        if (sys >= 180 || dia >= 120) return { tag:"Hypertensive crisis (seek care)", color:"#ef4444" };
+        if (sys >= 140 || dia >= 90)  return { tag:"Hypertension Stage 2", color:"#ef4444" };
+        if (sys >= 130 || dia >= 80)  return { tag:"Hypertension Stage 1", color:"#f59e0b" };
+        if (sys >= 120 && dia < 80)   return { tag:"Elevated", color:"#60a5fa" };
+        return { tag:"Normal", color:"#34d399" };
+      }
+      window.checkBP = function(){
+        const s = Number(sys.value);
+        const d = Number(dia.value);
+        if(!s || !d){ bpOut.textContent = "Please enter both systolic and diastolic values."; return; }
+        const cat = bpCategory(s,d);
+        bpOut.innerHTML = `<b>${s}/${d} mmHg</b> — <span style="color:${cat.color}; font-weight:700">${cat.tag}</span>`;
+      };
+      window.saveBP = async function(){
+        const s = Number(sys.value);
+        const d = Number(dia.value);
+        if(!s || !d){ bpSaveMsg.textContent = "Enter values first."; return; }
+        try{
+          await api("/api/health/vitals", { method:"POST", body:{ type:"bp", systolic:s, diastolic:d } });
+          bpSaveMsg.textContent = "Saved.";
+        }catch(e){ bpSaveMsg.textContent = "Save failed: " + (e.message||e); }
+      };
+
+      // ====== Blood Sugar ======
+      function sugarCategory(val){
+        if (val < 70)   return { tag:"Hypoglycemia", color:"#60a5fa" };
+        if (val <= 99)  return { tag:"Normal",       color:"#34d399" };
+        if (val <= 125) return { tag:"Pre-Diabetes", color:"#facc15" };
+        if (val <= 199) return { tag:"Diabetes",     color:"#f59e0b" };
+        return { tag:"Very High", color:"#ef4444" };
+      }
+      window.checkSugar = function(){
+        const v = Number(glucoseVal.value);
+        const ctx = glucoseCtx.value;
+        if(!v){ gluOut.textContent = "Please enter a glucose value."; return; }
+        const cat = sugarCategory(v);
+        gluOut.innerHTML = `<b>${v} mg/dL</b> (${ctx}) — <span style="color:${cat.color}; font-weight:700">${cat.tag}</span>`;
+        const min=40, max=260, clamped = Math.max(min, Math.min(max, v));
+        gluMarker.style.left = (((clamped - min) / (max - min)) * 100) + "%";
+      };
+      window.saveSugar = async function(){
+        const v = Number(glucoseVal.value);
+        const ctx = glucoseCtx.value;
+        if(!v){ gluSaveMsg.textContent = "Enter a value first."; return; }
+        try{
+          await api("/api/health/vitals", { method:"POST", body:{ type:"glucose", value_mgdl:v, context:ctx } });
+          gluSaveMsg.textContent = "Saved.";
+        }catch(e){ gluSaveMsg.textContent = "Save failed: " + (e.message||e); }
+      };
+
+      // ====== BMR (Mifflin–St Jeor) + TDEE ======
+      window.calcBMR = function(){
+        const g = bmrGender.value;
+        const age = Number(bmrAge.value);
+        const h = Number(bmrHeight.value);
+        const w = Number(bmrWeight.value);
+        const act = Number(bmrActivity.value);
+        if(!age || !h || !w){ bmrOut.textContent = "Please enter age, height, and weight."; return; }
+
+        // Mifflin–St Jeor
+        const bmr = g === "male"
+          ? (10*w + 6.25*h - 5*age + 5)
+          : (10*w + 6.25*h - 5*age - 161);
+        const tdee = bmr * act;
+
+        localStorage.setItem("tdee", String(Math.round(tdee)));
+
+        bmrOut.innerHTML = `
+          <div><b>BMR:</b> ${Math.round(bmr)} kcal/day</div>
+          <div><b>TDEE (activity ×${act}):</b> ${Math.round(tdee)} kcal/day</div>
+          <div style="font-size:12px; color:#666; margin-top:6px">Your Diet Pyramid targets on this page auto-scale using TDEE.</div>
+        `;
+      };
+
+      // ====== AQI ======
+      function aqiCategory(a){
+        if (a <= 0) return {tag:"Invalid", color:"#111827", idx:0};
+        if (a <= 50) return {tag:"Good", color:"#22c55e", pct:10};
+        if (a <= 100) return {tag:"Moderate", color:"#facc15", pct:25};
+        if (a <= 150) return {tag:"Sensitive groups (unhealthy)", color:"#fb923c", pct:42};
+        if (a <= 200) return {tag:"Unhealthy", color:"#ef4444", pct:60};
+        if (a <= 300) return {tag:"Very Unhealthy", color:"#a855f7", pct:85};
+        return {tag:"Hazardous", color:"#92400e", pct:98};
+      }
+      window.checkAQI = function(){
+        const a = Number(aqiVal.value);
+        if(!a && a!==0){ aqiOut.textContent = "Enter AQI 0–500."; return; }
+        const cat = aqiCategory(a);
+        aqiOut.innerHTML = `<b>${a}</b> — <span style="color:${cat.color}; font-weight:700">${cat.tag}</span>`;
+        const pct = Math.max(0, Math.min(100, cat.pct ?? Math.round((a/500)*100)));
+        aqiMarker.style.left = pct + "%";
+      };
+
+      // ====== Medication Reminders widget ======
+      const medsBadge = document.getElementById("medsBadge");
+      const medsSummary = document.getElementById("medsSummary");
+      const medsList = document.getElementById("medsList");
+
+      function renderMeds(due){
+        const count = due.length;
+
+        // badge
+        if (medsBadge) {
+          if (count > 0) {
+            medsBadge.textContent = count;
+            medsBadge.style.display = "inline-block";
+          } else {
+            medsBadge.style.display = "none";
+          }
+        }
+
+        // summary
+        medsSummary.textContent = count > 0
+          ? `You have ${count} dose${count>1?"s":""} due in the next 60 minutes.`
+          : "No doses due in the next 60 minutes.";
+
+        // list
+        medsList.innerHTML = "";
+        if (!count) return;
+
+        const show = due.slice(0, 3);
+        show.forEach(d => {
+          const when = new Date(d.due_at + "Z").toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9";
+          row.innerHTML = `
+            <div>
+              <strong style="color:#0f172a">${d.name}</strong>
+              ${d.dosage ? `<span style="margin-left:6px; font-size:12px; padding:2px 8px; border-radius:999px; background:#f1f5f9; color:#334155">${d.dosage}</span>` : ""}
+              <div style="font-size:12px; color:#64748b">At ${when}${d.instructions ? " • " + d.instructions : ""}</div>
+            </div>
+            <a href="/meds.html" style="text-decoration:none; color:#0ea5e9; font-weight:600">Details</a>
+          `;
+          medsList.appendChild(row);
+        });
+
+        if (count > 3) {
+          const more = document.createElement("div");
+          more.style.cssText = "margin-top:8px; font-size:12px; color:#64748b";
+          more.innerHTML = `+ ${count - 3} more — see <a href="/meds.html" style="color:#0ea5e9; text-decoration:none;">all</a>`;
+          medsList.appendChild(more);
+        }
+      }
+
+      async function refreshMedsWidget(){
+        try{
+          const due = await api("/api/meds/due?within=60");
+          renderMeds(due || []);
+        }catch(e){
+          medsSummary.textContent = "Could not load medication reminders.";
+          console.error("meds widget error:", e);
+        }
+      }
+
+      // initial calls
+      await refreshMedsWidget();
+      setInterval(refreshMedsWidget, 60000);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,186 @@
+<!doctype html>
+<html>
+<body style="font-family:system-ui;margin:2rem">
+  <h3 style="margin-bottom:0.5rem">Planner</h3>
+  <select id="kind" style="margin-bottom:0.5rem;padding:0.4rem">
+    <option value="meal">Meal</option>
+    <option value="workout">Workout</option>
+  </select>
+  <button id="gen" style="padding:0.4rem 1rem">Generate</button>
+
+  <!-- JSON dump -->
+  <pre id="out" style="background:#f7f7f7;padding:12px;border:1px solid #eee;margin-top:1rem;white-space:pre-wrap"></pre>
+
+  <!-- Meal plan summary -->
+  <div id="mealSummary" style="margin-top:1.5rem; display:none">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+      <h3 style="margin:0">Balanced Diet Pyramid — Plan Overview</h3>
+      <button id="pdfBtn" style="padding:6px 12px; border:1px solid #ddd; border-radius:8px; cursor:pointer">
+        Download as PDF
+      </button>
+    </div>
+    <div id="mealTableWrap" style="overflow-x:auto"></div>
+  </div>
+
+  <!-- Diet Pyramid Widget -->
+  <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:14px; margin-top:2rem">
+    <h2 style="margin:0 0 10px 0; font-size:18px">Balanced Diet Pyramid</h2>
+    <div style="display:flex; gap:16px; flex-wrap:wrap">
+      <img src="/img/diet-pyramid.jpg" alt="Diet Pyramid"
+           style="max-width:360px; width:100%; border-radius:10px; border:1px solid #eee">
+      <div style="flex:1; min-width:260px">
+        <div id="servingOut" style="background:#f8fafc; border:1px solid #e5e7eb; border-radius:10px; padding:12px; margin-bottom:12px;">
+          Select a food group to see daily servings.
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px">
+          <button data-group="grains"  style="padding:10px; border:1px solid #ddd; border-radius:8px; cursor:pointer">Grains</button>
+          <button data-group="veg"     style="padding:10px; border:1px solid #ddd; border-radius:8px; cursor:pointer">Vegetables</button>
+          <button data-group="fruit"   style="padding:10px; border:1px solid #ddd; border-radius:8px; cursor:pointer">Fruits</button>
+          <button data-group="dairy"   style="padding:10px; border:1px solid #ddd; border-radius:8px; cursor:pointer">Dairy</button>
+          <button data-group="protein" style="padding:10px; border:1px solid #ddd; border-radius:8px; cursor:pointer">Protein</button>
+          <button data-group="fats"    style="padding:10px; border:1px solid #ddd; border-radius:8px; cursor:pointer">Fats</button>
+        </div>
+        <div style="font-size:12px; color:#666; margin-top:10px">
+          Targets scale to your calorie goal (TDEE). Default: 2000 kcal/day.
+        </div>
+      </div>
+    </div>
+  </div>
+
+<!-- jsPDF + autoTable -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+<script type="module">
+import { api } from "./lib/fetcher.js";
+
+const out = document.getElementById("out");
+const mealSummary = document.getElementById("mealSummary");
+const mealTableWrap = document.getElementById("mealTableWrap");
+const pdfBtn = document.getElementById("pdfBtn");
+
+let lastTableData = null;
+
+gen.onclick = async ()=>{
+  out.textContent = "Loading...";
+  mealSummary.style.display = "none";
+  try {
+    const data = await api("/api/ai/plan/generate",{method:"POST",body:{kind:kind.value}});
+    out.textContent = JSON.stringify(data,null,2);
+
+    if(kind.value==="meal" && data?.plan?.days){
+      renderMealSummary(data.plan.days);
+    }
+  } catch(e){
+    out.textContent = "Error: " + e.message;
+  }
+};
+
+// pyramid serving ranges
+const base = {
+  grains:  { range:[6,11], unit:"servings", note:"Bread, rice, pasta, cereals." },
+  veg:     { range:[3,5],  unit:"servings", note:"Non-starchy vegetables." },
+  fruit:   { range:[2,4],  unit:"servings", note:"Whole fruits preferred." },
+  dairy:   { range:[2,3],  unit:"servings", note:"Milk, yogurt, cheese." },
+  protein: { range:[2,3],  unit:"servings", note:"Meat, fish, eggs, legumes." },
+  fats:    { range:[0,2],  unit:"servings", note:"Use sparingly." }
+};
+const groups = Object.keys(base);
+
+function scaledRange([lo, hi], kcal) {
+  const factor = Math.max(0.7, Math.min(1.4, kcal / 2000));
+  return [Math.round(lo*factor), Math.round(hi*factor)];
+}
+
+function renderMealSummary(days){
+  const tdee = Number(localStorage.getItem("tdee") || 2000);
+  let tableData = [];
+
+  let html = `<table id="mealTable" style="border-collapse:collapse; min-width:700px; font-size:14px">
+    <thead><tr style="background:#f1f5f9">
+      <th style="border:1px solid #ddd;padding:6px">Day</th>
+      ${groups.map(g=>`<th style="border:1px solid #ddd;padding:6px">${g}</th>`).join("")}
+      <th style="border:1px solid #ddd;padding:6px">Total kcal</th>
+    </tr></thead><tbody>`;
+
+  days.forEach(d=>{
+    const totals = {grains:0,veg:0,fruit:0,dairy:0,protein:0,fats:0};
+    (d.items||[]).forEach(it=>{
+      if(it.pyramid_servings){
+        for(const g of groups){ totals[g]+= Number(it.pyramid_servings[g]||0); }
+      }
+    });
+
+    const row = [d.day];
+    html += `<tr><td style="border:1px solid #ddd;padding:6px">${d.day}</td>`;
+    groups.forEach(g=>{
+      const [lo,hi] = scaledRange(base[g].range, tdee);
+      const val = totals[g];
+      let bg = "#fef2f2"; // red
+      if(val>=lo && val<=hi) bg="#ecfdf5"; // green
+      else if(val>=lo*0.8 && val<=hi*1.2) bg="#fef9c3"; // yellow
+      html += `<td style="border:1px solid #ddd;padding:6px; text-align:center; background:${bg}">${val.toFixed(1)}</td>`;
+      row.push(val.toFixed(1));
+    });
+    html += `<td style="border:1px solid #ddd;padding:6px; text-align:center">${d.kcal}</td></tr>`;
+    row.push(d.kcal);
+    tableData.push(row);
+  });
+
+  html += "</tbody></table>";
+  mealTableWrap.innerHTML = html;
+  mealSummary.style.display = "block";
+
+  // save for PDF
+  lastTableData = { headers:["Day",...groups,"Total kcal"], rows:tableData, tdee };
+}
+
+// export PDF with footer
+pdfBtn.onclick = ()=>{
+  if(!lastTableData){ alert("Generate a meal plan first."); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  // Title
+  doc.setFontSize(14);
+  doc.text("Balanced Diet Pyramid — Meal Plan Summary", 14, 14);
+
+  // Table
+  doc.autoTable({
+    head: [lastTableData.headers],
+    body: lastTableData.rows,
+    startY: 20,
+    styles: { halign:"center" },
+    headStyles: { fillColor:[13,110,253] }
+  });
+
+  // Footer
+  const dateStr = new Date().toLocaleString();
+  const footerText = `Generated on: ${dateStr} | Calorie goal (TDEE): ${Math.round(lastTableData.tdee)} kcal/day`;
+  const pageHeight = doc.internal.pageSize.height;
+  doc.setFontSize(10);
+  doc.text(footerText, 14, pageHeight - 10);
+
+  doc.save("meal-plan-summary.pdf");
+};
+
+// Pyramid info widget
+const servingOut = document.getElementById("servingOut");
+document.querySelectorAll('[data-group]').forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    const g = btn.getAttribute("data-group");
+    const def = base[g];
+    const tdee = Number(localStorage.getItem("tdee") || 2000);
+    const [lo, hi] = scaledRange(def.range, tdee);
+    servingOut.innerHTML =
+      `<div style="font-weight:700">${btn.textContent}</div>
+       <div style="margin-top:4px">
+         Suggested: <b>${lo}–${hi} ${def.unit}/day</b><br>
+         <span style="color:#555">${def.note}</span>
+       </div>
+       <div style="margin-top:8px; font-size:12px; color:#666">Based on ~${Math.round(tdee)} kcal/day.</div>`;
+  });
+});
+</script>
+</body>
+</html>

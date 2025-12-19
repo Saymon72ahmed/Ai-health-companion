@@ -1,0 +1,202 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Medication Reminders</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root { --bg:#f6f7fb; --card:#fff; --text:#0f172a; --muted:#64748b; --brand:#0ea5e9; --ok:#16a34a; --bad:#ef4444; }
+    body { margin:0; font-family:ui-sans-serif,system-ui; background:var(--bg); color:var(--text); }
+    header { display:flex; align-items:center; justify-content:space-between; padding:18px 22px; background:#fff; box-shadow:0 1px 0 rgba(0,0,0,.05); position:sticky; top:0; }
+    a { color:var(--brand); text-decoration:none; }
+    .wrap{max-width:980px;margin:24px auto;padding:0 16px;}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .card{background:var(--card); border-radius:14px; box-shadow:0 1px 3px rgba(0,0,0,.06); padding:16px;}
+    h1{font-size:22px;margin:0}
+    h2{font-size:18px;margin:0 0 10px}
+    label{font-size:12px;color:var(--muted);display:block;margin:10px 0 6px}
+    input,select,textarea{width:100%;padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px;outline:none}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .btn{background:var(--brand);color:#fff;border:0;border-radius:10px;padding:10px 14px;cursor:pointer}
+    .btn.sec{background:#0f172a}
+    .list .item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eef2f7}
+    .badge{font-size:12px;padding:4px 8px;border-radius:999px;background:#eef6ff;color:#0369a1}
+    .due{background: #fff7ed; color:#9a3412}
+    .ok{background:#ecfdf5;color:#065f46}
+    .muted{color:var(--muted)}
+    .pill{font-size:12px;padding:3px 8px;border-radius:999px;background:#f1f5f9}
+    .actions button{margin-left:8px}
+    .notice{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;padding:10px;border-radius:10px;margin-top:10px}
+  </style>
+</head>
+<body>
+<header>
+  <h1>Medication Reminders</h1>
+  <nav>
+    <a href="/dashboard.html">Dashboard</a> •
+    <a href="/chat.html">Chat</a> •
+    <a href="/plans.html">Plans</a>
+  </nav>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+    <section class="card">
+      <h2>Add medication</h2>
+      <div class="row">
+        <div>
+          <label>Name</label>
+          <input id="name" placeholder="e.g., Metformin" />
+        </div>
+        <div>
+          <label>Dosage</label>
+          <input id="dosage" placeholder="e.g., 500 mg" />
+        </div>
+      </div>
+      <label>Instructions (optional)</label>
+      <input id="instructions" placeholder="After meal, avoid grapefruit…" />
+
+      <div class="row">
+        <div>
+          <label>Start date</label>
+          <input id="start" type="date" />
+        </div>
+        <div>
+          <label>End date (optional)</label>
+          <input id="end" type="date" />
+        </div>
+      </div>
+
+      <label>Times (HH:MM 24h, comma separated)</label>
+      <input id="times" placeholder="08:00, 20:30" />
+
+      <label>Days (Mon,Tue,Wed,Thu,Fri,Sat,Sun) – leave empty = every day</label>
+      <input id="days" placeholder="Mon,Wed,Fri" />
+
+      <div style="margin-top:12px">
+        <button class="btn" id="save">Save</button>
+        <button class="btn sec" id="enableNoti">Enable Notifications</button>
+      </div>
+      <div id="msg" class="notice" style="display:none"></div>
+    </section>
+
+    <section class="card">
+      <h2>Upcoming doses</h2>
+      <div class="list" id="due"></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Your medications</h2>
+    <div id="list"></div>
+  </section>
+</div>
+
+<script type="module">
+import api from "/lib/fetcher.js";
+
+const el = (id)=>document.getElementById(id);
+const msg = el("msg");
+
+function note(text) { msg.textContent = text; msg.style.display="block"; }
+
+async function load() {
+  const meds = await api("/api/meds");
+  const list = el("list");
+  list.innerHTML = "";
+  meds.forEach(m => {
+    const div = document.createElement("div");
+    div.className = "item";
+    div.innerHTML = \`
+      <div>
+        <strong>\${m.name}</strong> <span class="pill">\${m.dosage||""}</span>
+        <div class="muted">\${m.instructions||""}</div>
+        <div class="muted">Times: \${(m.times||[]).join(", ")} | Days: \${(m.days||[]).join(",")||"Daily"}</div>
+      </div>
+      <div class="actions">
+        <button class="btn sec" data-del="\${m.id}">Delete</button>
+      </div>
+    \`;
+    list.appendChild(div);
+  });
+  list.addEventListener("click", async (e)=>{
+    const id = e.target?.dataset?.del;
+    if (!id) return;
+    await api("/api/meds/"+id,{method:"DELETE"});
+    await load();
+  });
+}
+
+async function loadDue() {
+  const due = await api("/api/meds/due?within=15");
+  const wrap = el("due"); wrap.innerHTML="";
+  if (!due.length) { wrap.innerHTML = '<div class="muted">No upcoming doses in the next 15 minutes.</div>'; return; }
+  due.forEach(d=>{
+    const div = document.createElement("div"); div.className="item";
+    const when = new Date(d.due_at+"Z").toLocaleString();
+    div.innerHTML = \`
+      <div>
+        <span class="badge due">Due</span>
+        <strong>\${d.name}</strong> <span class="pill">\${d.dosage||""}</span>
+        <div class="muted">At \${when} • \${d.instructions||""}</div>
+      </div>
+      <div class="actions">
+        <button class="btn" data-ok="\${d.id}">Taken</button>
+        <button class="btn sec" data-miss="\${d.id}">Missed</button>
+      </div>
+    \`;
+    wrap.appendChild(div);
+
+    // Try to notify
+    if (Notification.permission === "granted") {
+      const n = new Notification("Medication due", {
+        body: \`\${d.name} (\${d.dosage||""}) at \${new Date(d.due_at+"Z").toLocaleTimeString()}\`
+      });
+    }
+  });
+
+  wrap.onclick = async (e)=>{
+    const ok = e.target?.dataset?.ok;
+    const miss = e.target?.dataset?.miss;
+    if (ok) await api("/api/meds/dose/"+ok,{method:"POST", body:{status:"taken"}});
+    if (miss) await api("/api/meds/dose/"+miss,{method:"POST", body:{status:"missed"}});
+    await loadDue();
+  };
+}
+
+// add medication
+el("save").onclick = async ()=>{
+  try {
+    const name = el("name").value.trim();
+    if (!name) return note("Name is required.");
+    const payload = {
+      name,
+      dosage: el("dosage").value.trim(),
+      instructions: el("instructions").value.trim(),
+      start_date: el("start").value || new Date().toISOString().slice(0,10),
+      end_date: el("end").value || null,
+      times: el("times").value.split(",").map(s=>s.trim()).filter(Boolean),
+      days: el("days").value ? el("days").value.split(",").map(s=>s.trim()) : []
+    };
+    await api("/api/meds",{method:"POST", body: payload});
+    note("Medication saved. Doses seeded for today & tomorrow.");
+    await load(); await loadDue();
+  } catch (e) {
+    note(e.message || "Failed to save");
+  }
+};
+
+// notifications
+el("enableNoti").onclick = async ()=>{
+  const perm = await Notification.requestPermission();
+  if (perm === "granted") note("Browser notifications enabled.");
+  else note("Notifications not enabled. We'll still show due items in the list.");
+};
+
+// initial
+await load(); await loadDue();
+// refresh due every 60s
+setInterval(loadDue, 60000);
+</script>
+</body>
+</html>

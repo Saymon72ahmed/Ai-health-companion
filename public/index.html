@@ -1,0 +1,167 @@
+<!doctype html>
+<html>
+  <body style="font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; background:#fafafa; margin:0">
+
+    <!-- container -->
+    <div style="max-width:420px; margin:6vh auto; background:#fff; border:1px solid #eee; border-radius:12px; padding:24px; box-shadow:0 4px 18px rgba(0,0,0,0.05)">
+
+      <!-- header -->
+      <h1 style="margin:0 0 6px 0; font-size:24px;">AI Health Companion</h1>
+      <div style="color:#666; font-size:14px; margin-bottom:18px;">Wellness & health tracking</div>
+
+      <!-- tabs -->
+      <div style="display:flex; gap:8px; margin-bottom:16px;">
+        <button id="tabLogin"  onclick="showTab('login')"  style="flex:1; padding:10px; border:1px solid #ddd; background:#f4f4f4; border-radius:10px; cursor:pointer; font-weight:600">Log in</button>
+        <button id="tabSignup" onclick="showTab('signup')" style="flex:1; padding:10px; border:1px solid #ddd; background:#fff;    border-radius:10px; cursor:pointer; font-weight:600">Create account</button>
+      </div>
+
+      <!-- alert -->
+      <div id="msg" style="display:none; margin-bottom:12px; padding:10px; border-radius:8px; border:1px solid #f8d7da; background:#fff2f2; color:#a40000; font-size:14px"></div>
+
+      <!-- LOGIN FORM -->
+      <div id="loginForm">
+        <label for="loginEmail" style="display:block; font-size:13px; color:#333; margin-bottom:6px;">Email</label>
+        <input id="loginEmail" type="email" placeholder="you@example.com"
+               style="width:100%; padding:10px 12px; border:1px solid #ddd; border-radius:10px; margin-bottom:10px; outline:none">
+
+        <label for="loginPassword" style="display:block; font-size:13px; color:#333; margin-bottom:6px;">Password</label>
+        <div style="display:flex; align-items:center; gap:6px; margin-bottom:14px;">
+          <input id="loginPassword" type="password" placeholder="••••••••"
+                 style="flex:1; padding:10px 12px; border:1px solid #ddd; border-radius:10px; outline:none">
+          <button type="button" onclick="togglePwd('loginPassword', this)"
+                  style="padding:8px 10px; border:1px solid #ddd; background:#f8f8f8; border-radius:8px; cursor:pointer">Show</button>
+        </div>
+
+        <button id="loginBtn" onclick="login()" 
+                style="width:100%; padding:12px; border:0; background:#111827; color:#fff; border-radius:10px; cursor:pointer; font-weight:600">
+          Log in
+        </button>
+
+        <div style="text-align:center; margin-top:12px; font-size:14px; color:#555">
+          Don’t have an account?
+          <a href="#" onclick="showTab('signup'); return false;" style="color:#0d6efd; text-decoration:none; font-weight:600">Create account</a>
+        </div>
+      </div>
+
+      <!-- SIGNUP FORM -->
+      <div id="signupForm" style="display:none">
+        <label for="signupEmail" style="display:block; font-size:13px; color:#333; margin-bottom:6px;">Email</label>
+        <input id="signupEmail" type="email" placeholder="you@example.com"
+               style="width:100%; padding:10px 12px; border:1px solid #ddd; border-radius:10px; margin-bottom:10px; outline:none">
+
+        <label for="signupPassword" style="display:block; font-size:13px; color:#333; margin-bottom:6px;">Password</label>
+        <div style="display:flex; align-items:center; gap:6px; margin-bottom:14px;">
+          <input id="signupPassword" type="password" placeholder="min 6 chars"
+                 style="flex:1; padding:10px 12px; border:1px solid #ddd; border-radius:10px; outline:none">
+          <button type="button" onclick="togglePwd('signupPassword', this)"
+                  style="padding:8px 10px; border:1px solid #ddd; background:#f8f8f8; border-radius:8px; cursor:pointer">Show</button>
+        </div>
+
+        <button id="signupBtn" onclick="signup()" 
+                style="width:100%; padding:12px; border:0; background:#0d6efd; color:#fff; border-radius:10px; cursor:pointer; font-weight:600">
+          Create account
+        </button>
+
+        <div style="text-align:center; margin-top:12px; font-size:14px; color:#555">
+          Already have an account?
+          <a href="#" onclick="showTab('login'); return false;" style="color:#0d6efd; text-decoration:none; font-weight:600">Log in</a>
+        </div>
+      </div>
+
+      <!-- footer -->
+      <div style="margin-top:16px; color:#888; font-size:12px; text-align:center">
+        By continuing you agree to the wellness-only nature of this app (no medical diagnosis).
+      </div>
+    </div>
+
+    <!-- tiny JS -->
+    <script>
+      const msg = document.getElementById("msg");
+      const tabLogin  = document.getElementById("tabLogin");
+      const tabSignup = document.getElementById("tabSignup");
+      const loginForm  = document.getElementById("loginForm");
+      const signupForm = document.getElementById("signupForm");
+
+      function notify(text, type="error"){
+        msg.style.display = "block";
+        msg.style.borderColor = (type==="ok") ? "#bde5bd" : "#f8d7da";
+        msg.style.background  = (type==="ok") ? "#edf9ed" : "#fff2f2";
+        msg.style.color       = (type==="ok") ? "#0a5d0a" : "#a40000";
+        msg.textContent = text;
+      }
+      function clearNote(){ msg.style.display="none"; msg.textContent=""; }
+
+      function showTab(which){
+        clearNote();
+        if(which === "login"){
+          loginForm.style.display = "";
+          signupForm.style.display = "none";
+          tabLogin.style.background = "#f4f4f4";
+          tabSignup.style.background = "#fff";
+        } else {
+          loginForm.style.display = "none";
+          signupForm.style.display = "";
+          tabLogin.style.background = "#fff";
+          tabSignup.style.background = "#f4f4f4";
+        }
+      }
+
+      function togglePwd(id, btn){
+        const el = document.getElementById(id);
+        const show = el.type === "password";
+        el.type = show ? "text" : "password";
+        btn.textContent = show ? "Hide" : "Show";
+      }
+
+      async function signup(){
+        clearNote();
+        const email = document.getElementById("signupEmail").value.trim();
+        const password = document.getElementById("signupPassword").value;
+        if(!email || !password){ return notify("Email and password are required."); }
+        const btn = document.getElementById("signupBtn"); btn.disabled = true; btn.textContent = "Creating…";
+        try{
+          const r = await fetch("/api/auth/register", {
+            method:"POST",
+            headers:{ "Content-Type":"application/json" },
+            body: JSON.stringify({ email, password })
+          });
+          const d = await r.json();
+          if(!r.ok) throw new Error(d.error || "Sign up failed");
+          localStorage.setItem("token", d.token);
+          notify("Account created. Redirecting…", "ok");
+          setTimeout(()=> location.href="/dashboard.html", 600);
+        }catch(e){ notify(e.message || "Something went wrong."); }
+        finally{ btn.disabled = false; btn.textContent = "Create account"; }
+      }
+
+      async function login(){
+        clearNote();
+        const email = document.getElementById("loginEmail").value.trim();
+        const password = document.getElementById("loginPassword").value;
+        if(!email || !password){ return notify("Email and password are required."); }
+        const btn = document.getElementById("loginBtn"); btn.disabled = true; btn.textContent = "Signing in…";
+        try{
+          const r = await fetch("/api/auth/login", {
+            method:"POST",
+            headers:{ "Content-Type":"application/json" },
+            body: JSON.stringify({ email, password })
+          });
+          const d = await r.json();
+          if(!r.ok) throw new Error(d.error || "Login failed");
+          localStorage.setItem("token", d.token);
+          notify("Logged in. Redirecting…", "ok");
+          setTimeout(()=> location.href="/dashboard.html", 400);
+        }catch(e){ notify(e.message || "Something went wrong."); }
+        finally{ btn.disabled = false; btn.textContent = "Log in"; }
+      }
+
+      // enter key to submit in current tab
+      document.addEventListener("keydown", (e)=>{
+        if(e.key === "Enter"){
+          if(signupForm.style.display !== "none"){ signup(); }
+          else { login(); }
+        }
+      });
+    </script>
+  </body>
+</html>

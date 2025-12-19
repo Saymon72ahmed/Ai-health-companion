@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Symptom Checker • AI Health Companion</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f4f4f4;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    h1 {
+      margin-top: 20px;
+      color: #333;
+    }
+
+    .disease-section {
+      background-color: #fff;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 15px;
+      width: 80%;
+      max-width: 600px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .disease-section h2 {
+      font-size: 1.2em;
+      color: #444;
+      margin-bottom: 10px;
+    }
+
+    .disease-section label {
+      font-size: 1em;
+      color: #555;
+      display: block;
+      margin: 5px 0;
+    }
+
+    #chatbox {
+      display: none;
+      margin-top: 20px;
+      width: 80%;
+      max-width: 600px;
+      background-color: #fff;
+      padding: 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 5px;
+      border: 1px solid #ddd;
+      margin-top: 10px;
+      font-size: 1em;
+      box-sizing: border-box;
+    }
+
+    button {
+      background-color: #007BFF;
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      font-size: 1em;
+      cursor: pointer;
+      border-radius: 5px;
+      margin-top: 10px;
+    }
+
+    button:hover {
+      background-color: #0056b3;
+    }
+
+    #results {
+      margin-top: 20px;
+      background-color: #fff;
+      padding: 15px;
+      border-radius: 8px;
+      width: 80%;
+      max-width: 600px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    table {
+      width: 100%;
+      margin-top: 10px;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 8px;
+      text-align: left;
+      border-bottom: 1px solid #ddd;
+    }
+
+    th {
+      background-color: #f8f8f8;
+      color: #333;
+    }
+
+    td {
+      color: #555;
+    }
+
+    .tri-urgent {
+      color: red;
+      font-weight: bold;
+    }
+
+    .tri-gp {
+      color: orange;
+    }
+
+    .tri-self {
+      color: green;
+    }
+
+    #note {
+      margin-top: 10px;
+      color: #666;
+      font-size: 0.9em;
+    }
+
+    #logoutLink {
+      color: #007BFF;
+      text-decoration: none;
+      margin-top: 20px;
+      font-size: 1em;
+    }
+
+    #logoutLink:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <h1>Symptom Checker</h1>
+
+  <!-- Disease Symptom Categories -->
+  <div class="disease-section">
+    <h2>Kidney Disease Symptoms</h2>
+    <label><input type="checkbox" name="sym" value="swelling"> Swelling</label>
+    <label><input type="checkbox" name="sym" value="tiredness"> Tiredness</label>
+    <label><input type="checkbox" name="sym" value="urineBlood"> Blood in Urine</label>
+    <label><input type="checkbox" name="sym" value="chestPain"> Chest Pain</label>
+  </div>
+
+  <div class="disease-section">
+    <h2>Diabetes Symptoms</h2>
+    <label><input type="checkbox" name="sym" value="thirst"> Thirst</label>
+    <label><input type="checkbox" name="sym" value="weightLoss"> Unexplained Weight Loss</label>
+    <label><input type="checkbox" name="sym" value="dizziness"> Dizziness</label>
+    <label><input type="checkbox" name="sym" value="tiredness"> Tiredness</label>
+  </div>
+
+  <div class="disease-section">
+    <h2>Cardiovascular Disease Symptoms</h2>
+    <label><input type="checkbox" name="sym" value="chestPain"> Chest Pain</label>
+    <label><input type="checkbox" name="sym" value="shortnessBreath"> Shortness of Breath</label>
+    <label><input type="checkbox" name="sym" value="legPain"> Pain in Legs</label>
+    <label><input type="checkbox" name="sym" value="palpitations"> Heart Palpitations</label>
+  </div>
+
+  <textarea id="notes" placeholder="Other notes..."></textarea>
+  <button onclick="clearAll()">Clear Symptoms</button>
+
+  <button onclick="aiCheck()">Check for Potential Disease</button>
+
+  <!-- Results Section -->
+  <div id="results" style="display:none; margin-top:20px;">
+    <h3>Results</h3>
+    <div id="aiOut"></div>
+    <p id="note"></p>
+  </div>
+
+  <!-- AI Chatbox -->
+  <div id="chatbox">
+    <h3>AI Chat</h3>
+    <textarea id="chatInput" placeholder="Ask AI anything..."></textarea>
+    <button onclick="chatWithAI()">Ask AI</button>
+    <div id="chatOutput"></div>
+  </div>
+
+  <!-- Logout Link -->
+  <a href="#" id="logoutLink">Logout</a>
+
+  <script>
+    async function api(path, opts={}) {
+      const token = localStorage.getItem("token");
+      const res = await fetch(path, {
+        method: opts.method || "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: opts.body ? JSON.stringify(opts.body) : undefined
+      });
+      if (!res.ok) {
+        const t = await res.text().catch(() => res.statusText);
+        throw new Error(`HTTP ${res.status} ${res.statusText} (${path}): ${t}`);
+      }
+      return res.json();
+    }
+
+    function getSelectedSymptoms() {
+      return [...document.querySelectorAll('input[name="sym"]:checked')].map(i => i.value);
+    }
+
+    function showResults() {
+      document.getElementById("results").style.display = "block";
+      document.getElementById("note").textContent =
+        "Reminder: this is not a diagnosis. If symptoms are severe/worsen, seek medical care.";
+    }
+
+    function clearAll() {
+      document.querySelectorAll('input[name="sym"]').forEach(i => i.checked = false);
+      document.getElementById("notes").value = "";
+      document.getElementById("results").style.display = "none";
+      document.getElementById("aiOut").innerHTML = "";
+      document.getElementById("note").textContent = "";
+    }
+
+    const AI_ENDPOINTS = ["/api/ai/symptom/check", "/api/ai/symptom"];
+    async function aiCheck() {
+      const picked = getSelectedSymptoms();
+      const extra = document.getElementById("notes").value.trim();
+
+      if (!picked.length && !extra) {
+        alert("Please select or enter at least one symptom.");
+        return;
+      }
+
+      let data = null, lastErr = null;
+      for (const url of AI_ENDPOINTS) {
+        try {
+          data = await api(url, { body: { symptoms: picked, extra } });
+          break;
+        } catch (e) { lastErr = e; }
+      }
+
+      if (!data) {
+        document.getElementById("aiOut").textContent = "AI request failed: " + (lastErr?.message || lastErr);
+        showResults();
+        return;
+      }
+
+      if (typeof data === "string" && data.includes("⚠️ AI service is temporarily unavailable")) {
+        alert("⚠️ The AI service is overloaded right now. Please try again shortly.");
+        return;
+      }
+      if (data?.text && data.text.includes("⚠️ AI service is temporarily unavailable")) {
+        alert("⚠️ The AI service is overloaded right now. Please try again shortly.");
+        return;
+      }
+
+      const items = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : data?.results || [];
+
+      if (items.length === 0) {
+        document.getElementById("aiOut").textContent = "AI returned no structured results.";
+        showResults();
+        return;
+      }
+
+      let html = `<div style="margin:12px 0 6px 0"><b>AI Opinion</b> (not a diagnosis):</div>
+        <table><thead><tr><th>Condition</th><th>Likelihood</th><th>Triage</th><th>Note</th></tr></thead><tbody>`;
+
+      items.forEach(r => {
+        const tri = (r.triage || "").toLowerCase();
+        const triClass = tri.includes("urgent") ? "tri-urgent" : (tri.includes("gp") ? "tri-gp" : "tri-self");
+        html += `<tr><td>${r.condition || r.name || "—"}</td>
+                   <td>${r.likelihood || "—"}</td>
+                   <td class="${triClass}">${r.triage || "—"}</td>
+                   <td>${r.note || r.safety || "—"}</td></tr>`;
+      });
+
+      html += "</tbody></table>";
+      document.getElementById("aiOut").innerHTML = html;
+      showResults();
+    }
+
+    async function chatWithAI() {
+      const message = document.getElementById("chatInput").value.trim();
+      if (!message) {
+        alert("Please enter a message.");
+        return;
+      }
+
+      const data = await api("/api/ai/chat", { body: { message } });
+      document.getElementById("chatOutput").textContent = data.text;
+      document.getElementById("chatbox").style.display = "block";
+    }
+
+    document.getElementById("logoutLink").onclick = (e) => {
+      e.preventDefault(); localStorage.removeItem("token"); location.href = "./index.html";
+    };
+  </script>
+</body>
+</html>
